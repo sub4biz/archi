@@ -15,9 +15,9 @@ import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Device;
 import org.eclipse.swt.graphics.Path;
 import org.eclipse.swt.graphics.Pattern;
-import org.eclipse.swt.internal.DPIUtil;
 import org.eclipse.swt.widgets.Display;
 
+import com.archimatetool.editor.ui.DPIUtils;
 import com.archimatetool.editor.utils.PlatformUtils;
 
 
@@ -26,7 +26,6 @@ import com.archimatetool.editor.utils.PlatformUtils;
  * 
  * @author Phillip Beauvoir
  */
-@SuppressWarnings("nls")
 public class FigureUtils {
 
     /**
@@ -45,20 +44,27 @@ public class FigureUtils {
     }
     
     /**
-     * Whether Draw2d scaling is enabled on Windows
+     * Get the scale to use for line dashes in figures on Windows when diagram zoom < 100.
+     * 
+     * On Windows with monitor display scaling at 100% when a diagram is zoomed out to less than 100%
+     * line dashes are not scaled to match and are too big. This is a workaround to return the scale
+     * factor to use for line dashes.
+     * 
+     * Interestingly if the figure's line width > 1 the dashes scale correctly.
+     * 
+     * This doesn't affect Mac, Linux or Windows with monitor scale > 100%.
+     * 
+     * It will be 1 or less than 1 if figure scale is less than 1.
+     * @since 5.12.0
      */
-    public static boolean isAutoScaleEnabled() {
-        return PlatformUtils.isWindows() && Boolean.parseBoolean(System.getProperty("draw2d.enableAutoscale", Boolean.TRUE.toString()));
+    public static float getLineDashScale(IFigure figure) {
+        if(PlatformUtils.isWindows() && DPIUtils.getDeviceZoom() == 100) {
+            return (float)Math.min(getFigureScale(figure), 1.0);
+        }
+        
+        return 1;
     }
-
-    /**
-     * @return the display scaling if on Windows and draw2d enableAutoscale is true, else return 1
-     */
-    @SuppressWarnings("restriction")
-    public static float getDisplayScale() {
-        return isAutoScaleEnabled() ? DPIUtil.getDeviceZoom() / 100f : 1f;
-    }
-
+    
     /**
      * Gradient Direction
      */

@@ -5,24 +5,27 @@
  */
 package com.archimatetool.editor.ui;
 
+import java.util.Set;
+
+import org.eclipse.draw2d.Figure;
 import org.eclipse.draw2d.IFigure;
-import org.eclipse.draw2d.ImagePrintFigureOperation;
 import org.eclipse.draw2d.SWTGraphics;
-import org.eclipse.draw2d.geometry.Dimension;
+import org.eclipse.draw2d.StackLayout;
 import org.eclipse.emf.ecore.EClass;
 import org.eclipse.gef.GraphicalEditPart;
 import org.eclipse.gef.GraphicalViewer;
 import org.eclipse.gef.editparts.AbstractGraphicalEditPart;
 import org.eclipse.gef.ui.parts.GraphicalViewerImpl;
 import org.eclipse.swt.graphics.AutoscalingMode;
+import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 
 import com.archimatetool.editor.diagram.figures.IDiagramModelObjectFigure;
+import com.archimatetool.editor.diagram.util.ImagePrintFigureOperation;
 import com.archimatetool.editor.ui.factory.IArchimateElementUIProvider;
 import com.archimatetool.editor.ui.factory.ObjectUIFactory;
-import com.archimatetool.editor.utils.PlatformUtils;
 import com.archimatetool.model.IArchimateElement;
 import com.archimatetool.model.IArchimateFactory;
 import com.archimatetool.model.IArchimatePackage;
@@ -39,8 +42,59 @@ import com.archimatetool.model.ITextPosition;
  */
 public class FigureImagePreviewFactory {
     
-    private static final int FIGURE_WIDTH = 120;
-    private static final int FIGURE_HEIGHT = 55;
+    public static final int FIGURE_WIDTH = 120;
+    public static final int FIGURE_HEIGHT = 55;
+    
+    /**
+     * Preview figure consisting of parent that can have a dark or light background
+     */
+    private static class PreviewFigure extends Figure {
+        private static Color darkColor = new Color(47, 47, 47);
+        private IDiagramModelObjectFigure figure;
+        
+        public PreviewFigure(IDiagramModelObjectFigure figure) {
+            this.figure = figure;
+            
+            setLayoutManager(new StackLayout());
+            setOpaque(true);
+            setSize(FIGURE_WIDTH, FIGURE_HEIGHT);
+            add(figure);
+            
+            if(ThemeUtils.isDarkTheme()) {
+                setBackgroundColor(darkColor);
+            }
+        }
+
+        /**
+         * Dispose of child IDiagramModelObjectFigure
+         */
+        public void dispose() {
+            figure.dispose();
+        }
+    }
+    
+    /**
+     * Figures of these types have text at the bottom
+     */
+    private static Set<EClass> BOTTOM_TEXT_FIGURE_TYPES = Set.of(
+            IArchimatePackage.eINSTANCE.getAssessment(),
+            IArchimatePackage.eINSTANCE.getBusinessActor(),
+            IArchimatePackage.eINSTANCE.getCapability(),
+            IArchimatePackage.eINSTANCE.getCommunicationNetwork(),
+            IArchimatePackage.eINSTANCE.getCourseOfAction(),
+            IArchimatePackage.eINSTANCE.getDistributionNetwork(),
+            IArchimatePackage.eINSTANCE.getDriver(),
+            IArchimatePackage.eINSTANCE.getEquipment(),
+            IArchimatePackage.eINSTANCE.getFacility(),
+            IArchimatePackage.eINSTANCE.getGap(),
+            IArchimatePackage.eINSTANCE.getGoal(),
+            IArchimatePackage.eINSTANCE.getLocation(),
+            IArchimatePackage.eINSTANCE.getMaterial(),
+            IArchimatePackage.eINSTANCE.getOutcome(),
+            IArchimatePackage.eINSTANCE.getPlateau(),
+            IArchimatePackage.eINSTANCE.getPrinciple(),
+            IArchimatePackage.eINSTANCE.getSystemSoftware(),
+            IArchimatePackage.eINSTANCE.getWorkPackage());
     
     /**
      * @return A preview image of the graphical Figure used by eClass of type
@@ -59,41 +113,33 @@ public class FigureImagePreviewFactory {
         if(type > 0 && !uiProvider.hasAlternateFigure()) {
             return null;
         }
-        
+
+        return createImage(uiProvider, eClass, type);
+    }
+    
+    /**
+     * Create the figure
+     */
+    private static PreviewFigure createFigure(IArchimateElementUIProvider uiProvider, EClass eClass, int type) {
         IDiagramModelArchimateObject dmo = IArchimateFactory.eINSTANCE.createDiagramModelArchimateObject();
         dmo.setArchimateElement((IArchimateElement)IArchimateFactory.eINSTANCE.create(eClass));
         dmo.setName(uiProvider.getDefaultName());
         dmo.setType(type);
         dmo.setDeriveElementLineColor(false);
-
+        
+        // Dark theme needs a lighter text color
+        if(ThemeUtils.isDarkTheme()) {
+            dmo.setFontColor("#666666"); //$NON-NLS-1$
+        }
+        
         // Special case for text alignment
         if(eClass == IArchimatePackage.eINSTANCE.getGrouping() && type == 1) {
             dmo.setTextAlignment(ITextAlignment.TEXT_ALIGNMENT_LEFT);
         }
-
+        
         // Special cases for text position on icon type figures
-        if(type == 1) {
-            switch(eClass.getClassifierID()) {
-                case IArchimatePackage.ASSESSMENT,
-                     IArchimatePackage.BUSINESS_ACTOR,
-                     IArchimatePackage.CAPABILITY,
-                     IArchimatePackage.COMMUNICATION_NETWORK,
-                     IArchimatePackage.COURSE_OF_ACTION,
-                     IArchimatePackage.DISTRIBUTION_NETWORK,
-                     IArchimatePackage.DRIVER,
-                     IArchimatePackage.EQUIPMENT,
-                     IArchimatePackage.FACILITY,
-                     IArchimatePackage.GAP,
-                     IArchimatePackage.GOAL,
-                     IArchimatePackage.LOCATION,
-                     IArchimatePackage.MATERIAL,
-                     IArchimatePackage.OUTCOME,
-                     IArchimatePackage.PLATEAU,
-                     IArchimatePackage.PRINCIPLE,
-                     IArchimatePackage.SYSTEM_SOFTWARE,
-                     IArchimatePackage.WORK_PACKAGE
-                                                 -> dmo.setTextPosition(ITextPosition.TEXT_POSITION_BOTTOM);
-            }
+        if(type == 1 && BOTTOM_TEXT_FIGURE_TYPES.contains(eClass)) {
+            dmo.setTextPosition(ITextPosition.TEXT_POSITION_BOTTOM);
         }
 
         // Use inbuilt default colours
@@ -104,35 +150,45 @@ public class FigureImagePreviewFactory {
         editPart.setModel(dmo);
 
         IDiagramModelObjectFigure figure = (IDiagramModelObjectFigure)editPart.getFigure();
-        figure.setSize(new Dimension(FIGURE_WIDTH, FIGURE_HEIGHT));
         figure.refreshVisuals();
 
-        return PlatformUtils.isWindows() ? createImageFromImagePrintFigureOperation(figure) : createImage(figure);
+        return new PreviewFigure(figure);
     }
     
     /**
-     * Create the image using a ImageGcDrawer.
-     * This is safe to use on Mac and Linux.
+     * Create the image using an ImageGcDrawer.
+     * Image quality is good when moving between monitors but text is clipped.
      */
-    private static Image createImage(IFigure previewFigure) {
-        previewFigure.validate(); // Call this here
-        
+    private static Image createImage(IArchimateElementUIProvider uiProvider, EClass eClass, int type) {
         return new Image(Display.getDefault(), (gc, width, height) -> {
             SWTGraphics graphics = new SWTGraphics(gc);
+            
+            // Create a new figure on demand each time so we can call its dispose() method
+            PreviewFigure previewFigure = createFigure(uiProvider, eClass, type);
+            previewFigure.validate(); // Call this here
             previewFigure.paint(graphics);
+            
             graphics.dispose();
+            previewFigure.dispose(); // dispose of figure
         }, FIGURE_WIDTH, FIGURE_HEIGHT);
     }
 
     /**
-     * Create the image using a ImagePrintFigureOperation. This is needed on Windows.
+     * Create the image using a ImagePrintFigureOperation.
+     * Clipped text problem is solved but image quality is worse and bad if the images are created on a 100% monitor then moved to a 200% monitor.
      */
-    private static Image createImageFromImagePrintFigureOperation(IFigure previewFigure) {
-        Shell shell = new Shell();
+    @SuppressWarnings("unused")
+    private static Image createImageFromImagePrintFigureOperation(IArchimateElementUIProvider uiProvider, EClass eClass, int type) {
+        Shell shell = DPIUtils.createShellForImage();
         try {
+            PreviewFigure previewFigure = createFigure(uiProvider, eClass, type);
             previewFigure.validate(); // Call this here
+            
             ImagePrintFigureOperation imagePrintOperation = new ImagePrintFigureOperation(shell, previewFigure);
-            return imagePrintOperation.run();
+            Image image = imagePrintOperation.run();
+            
+            previewFigure.dispose(); // dispose of figure
+            return image;
         }
         finally {
             shell.dispose();
@@ -141,42 +197,41 @@ public class FigureImagePreviewFactory {
     
     /**
      * Create the image using a GraphicalViewerImpl
-     * The viewer's control has AutoscalingMode enabled which stops text clipping on Windows on the right of text
-     * but not on letters with a descender like "g".
+     * Image quality is good when moving between monitors and text is not clipped on the right but text might be clipped on letters with a descender like "g".
      */
     @SuppressWarnings("unused")
-    private static Image createImageFromGraphicalViewer(IFigure previewFigure) {
-        Shell shell = new Shell();
-        Image image;
-        
-        try {
-            GraphicalViewer viewer = new GraphicalViewerImpl();
-            viewer.createControl(shell).setAutoscalingMode(AutoscalingMode.ENABLED); // Stops text clipping on Windows
+    private static Image createImageFromGraphicalViewer(IArchimateElementUIProvider uiProvider, EClass eClass, int type) {
+        return new Image(Display.getDefault(), (gc, width, height) -> {
+            Shell shell = DPIUtils.createShellForImage();
+            try {
+                // Create a new figure on demand each time so we can call its dispose() method
+                PreviewFigure previewFigure = createFigure(uiProvider, eClass, type);
+                GraphicalViewer viewer = new GraphicalViewerImpl();
+                viewer.createControl(shell).setAutoscalingMode(AutoscalingMode.ENABLED); // Stops horizontal text clipping on Windows
+                
+                viewer.setContents(new AbstractGraphicalEditPart() {
+                    @Override
+                    protected IFigure createFigure() {
+                        return previewFigure;
+                    }
 
-            viewer.setContents(new AbstractGraphicalEditPart() {
-                @Override
-                protected IFigure createFigure() {
-                    return previewFigure;
-                }
-
-                @Override
-                protected void createEditPolicies() {
-                }
-            });
-            
-            // Call validate() here. Don't call viewer.flush() because the wrong figure size is used
-            previewFigure.validate();
-
-            image = new Image(Display.getDefault(), (gc, width, height) -> {
+                    @Override
+                    protected void createEditPolicies() {
+                    }
+                });
+                
+                // Call this here otherwise text is clipped
+                previewFigure.validate();
+                
                 SWTGraphics graphics = new SWTGraphics(gc);
                 previewFigure.paint(graphics);
+                
                 graphics.dispose();
-            }, FIGURE_WIDTH, FIGURE_HEIGHT);
-        }
-        finally {
-            shell.dispose();
-        }
-        
-        return image;
+                previewFigure.dispose(); // dispose of figure
+            }
+            finally {
+                shell.dispose();
+            }
+        }, FIGURE_WIDTH, FIGURE_HEIGHT);
     }
 }
