@@ -186,12 +186,14 @@ implements IDiagramModelObjectFigure {
             return figureBounds;
         }
 
-        // If imageScale is set use that else use ancestor ScalableFigure
+        final int deviceZoom = DPIUtils.getDeviceZoom();
+        final boolean isWindowsHighDPI = PlatformUtils.isWindows() && deviceZoom > 100;
+        // Get scale. If imageScale is set use that else get scale from ancestor ScalableFigure
         final double scale = imageScale > 0 ? imageScale : FigureUtils.getFigureScale(this);
         final int lineWidth = getLineWidth();
         
         // If line width is 1 and scale is 1 don't use an offset on Mac/Linux or on Windows if device zoom == 100%
-        if(lineWidth == 1 && scale == 1 && !(PlatformUtils.isWindows() && DPIUtils.getDeviceZoom() > 100)) {
+        if(lineWidth == 1 && scale == 1 && !isWindowsHighDPI) {
             figureBounds.resize(-1, -1);
             return figureBounds;
         }
@@ -214,15 +216,17 @@ implements IDiagramModelObjectFigure {
         float offset = lineWidth / 2.0f;
         
         // If lineWidth is odd number like 3 and scale is 1 with device zoom == 100% round down offset so it's not fractional
-        if(scale == 1 && DPIUtils.getDeviceZoom() == 100) {
+        if(scale == 1 && deviceZoom == 100) {
             offset = (float)Math.floor(offset);
         }
         
-        // Translate graphics x,y by the offset (0.5 or 1.5)
-        graphics.translate(offset, offset);
-        
-        // Set this to true for erase()
-        translatedOffset = true;
+        if(offset > 0) {
+            // Translate graphics x,y by the offset (0.5 or 1.5)
+            graphics.translate(offset, offset);
+            
+            // Set this to true for erase()
+            translatedOffset = true;
+        }
         
         return figureBounds;
     }
@@ -284,7 +288,7 @@ implements IDiagramModelObjectFigure {
     @Override
     public Color getFillColor() {
         // Cache this value
-        return getCachedValue("fillColor", key -> { //$NON-NLS-1$
+        return getCachedValue("fillColor", _ -> { //$NON-NLS-1$
             Color color = ColorFactory.get(getDiagramModelObject().getFillColor());
             return color != null ? color : ColorFactory.getDefaultFillColor(getDiagramModelObject());
         });
@@ -304,7 +308,7 @@ implements IDiagramModelObjectFigure {
     @Override
     public Color getLineColor() {
         // Cache this value
-        return getCachedValue("lineColor", key -> { //$NON-NLS-1$
+        return getCachedValue("lineColor", _ -> { //$NON-NLS-1$
             if(getDiagramModelObject().getDeriveElementLineColor()) {
                 return ColorFactory.getDerivedLineColor(getFillColor()); // Calling getFillColor() will concurrently modify the cached Map!
             }
@@ -339,12 +343,12 @@ implements IDiagramModelObjectFigure {
 
     public int getLineAlpha() {
         // Cache this value as it's from a FeaturesEList
-        return isEnabled() ? getCachedValue(IDiagramModelObject.FEATURE_LINE_ALPHA, key -> getDiagramModelObject().getLineAlpha()) : 100;
+        return isEnabled() ? getCachedValue(IDiagramModelObject.FEATURE_LINE_ALPHA, _ -> getDiagramModelObject().getLineAlpha()) : 100;
     }
     
     public int getGradient() {
         // Cache this value as it's from a FeaturesEList
-        return getCachedValue(IDiagramModelObject.FEATURE_GRADIENT, key -> getDiagramModelObject().getGradient());
+        return getCachedValue(IDiagramModelObject.FEATURE_GRADIENT, _ -> getDiagramModelObject().getGradient());
     }
     
     public int getLineWidth() {
@@ -355,7 +359,7 @@ implements IDiagramModelObjectFigure {
     public int getLineStyle() {
         // Cache this value as it's from a FeaturesEList
         return getCachedValue(IDiagramModelObject.FEATURE_LINE_STYLE,
-                key -> uiProvider.getFeatureValue(IDiagramModelObject.FEATURE_LINE_STYLE) instanceof Integer val ? val : IDiagramModelObject.LINE_STYLE_SOLID);
+                _ -> uiProvider.getFeatureValue(IDiagramModelObject.FEATURE_LINE_STYLE) instanceof Integer val ? val : IDiagramModelObject.LINE_STYLE_SOLID);
     }
     
     @Override
@@ -446,7 +450,7 @@ implements IDiagramModelObjectFigure {
     
     public int getIconVisibleState() {
         // Cache this value as it's from a FeaturesEList
-        return getCachedValue(IDiagramModelObject.FEATURE_ICON_VISIBLE, key -> getDiagramModelObject().getIconVisibleState());
+        return getCachedValue(IDiagramModelObject.FEATURE_ICON_VISIBLE, _ -> getDiagramModelObject().getIconVisibleState());
     }
     
     public Color getIconColor() {
@@ -456,7 +460,7 @@ implements IDiagramModelObjectFigure {
         
         // Cache this value as it's from a FeaturesEList
         return getCachedValue(IDiagramModelObject.FEATURE_ICON_COLOR,
-                key -> {
+                _ -> {
                     String val = getDiagramModelObject().getIconColor();
                     return StringUtils.isSet(val) ? ColorFactory.get(val) : ColorConstants.black;
                 });

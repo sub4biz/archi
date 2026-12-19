@@ -9,6 +9,7 @@ import java.util.Set;
 
 import org.eclipse.draw2d.Figure;
 import org.eclipse.draw2d.IFigure;
+import org.eclipse.draw2d.ImagePrintFigureOperation;
 import org.eclipse.draw2d.SWTGraphics;
 import org.eclipse.draw2d.StackLayout;
 import org.eclipse.emf.ecore.EClass;
@@ -23,7 +24,6 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 
 import com.archimatetool.editor.diagram.figures.IDiagramModelObjectFigure;
-import com.archimatetool.editor.diagram.util.ImagePrintFigureOperation;
 import com.archimatetool.editor.ui.factory.IArchimateElementUIProvider;
 import com.archimatetool.editor.ui.factory.ObjectUIFactory;
 import com.archimatetool.model.IArchimateElement;
@@ -160,7 +160,7 @@ public class FigureImagePreviewFactory {
      * Image quality is good when moving between monitors but text is clipped.
      */
     private static Image createImage(IArchimateElementUIProvider uiProvider, EClass eClass, int type) {
-        return new Image(Display.getDefault(), (gc, width, height) -> {
+        return new Image(Display.getDefault(), (gc, _, _) -> {
             SWTGraphics graphics = new SWTGraphics(gc);
             
             // Create a new figure on demand each time so we can call its dispose() method

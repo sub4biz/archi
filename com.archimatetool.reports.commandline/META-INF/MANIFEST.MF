@@ -3,10 +3,10 @@ Bundle-ManifestVersion: 2
 Bundle-Name: Archi HTML Reports Command Line
 Bundle-SymbolicName: com.archimatetool.reports.commandline;singleton:=true
 Bundle-Localization: plugin
-Bundle-Version: 5.12.0.qualifier
+Bundle-Version: 5.12.1.qualifier
 Bundle-Vendor: Archi
 Require-Bundle: com.archimatetool.reports,
  com.archimatetool.commandline
 Bundle-ActivationPolicy: lazy
-Bundle-RequiredExecutionEnvironment: JavaSE-21
+Bundle-RequiredExecutionEnvironment: JavaSE-25
 Automatic-Module-Name: com.archimatetool.reports.commandline
